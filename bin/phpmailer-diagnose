@@ -1,0 +1,92 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use PHPMailerDiagnose\Diagnoser;
+use PHPMailerDiagnose\Settings;
+
+foreach ([__DIR__ . '/../../../autoload.php', __DIR__ . '/../vendor/autoload.php'] as $autoload) {
+    if (is_file($autoload)) {
+        require $autoload;
+        break;
+    }
+}
+if (!class_exists(Diagnoser::class)) {
+    fwrite(STDERR, "Run composer install first.\n");
+    exit(2);
+}
+
+$usage = <<<'TXT'
+Usage: phpmailer-diagnose --host=HOST [options]
+
+Checks SMTP settings step by step: DNS, connection, TLS and certificate,
+login, sender and recipient. Nothing is sent unless you add --send.
+
+Options:
+  --host=HOST        SMTP server (required)
+  --port=PORT        Port (default 587, or 465 with --secure=ssl)
+  --secure=MODE      tls (STARTTLS, default), ssl (SMTPS) or none
+  --no-autotls       With --secure=none, do not use STARTTLS when offered
+  --user=USERNAME    Log in as this user. The password is read from the
+                     SMTP_PASSWORD environment variable, or asked for.
+  --auth=TYPE        LOGIN, PLAIN, CRAM-MD5 or XOAUTH2 (default: automatic)
+  --from=ADDRESS     Test this sender with MAIL FROM
+  --to=ADDRESS       Test this recipient with RCPT TO
+  --send             Also send a short test message from --from to --to
+  --helo=NAME        Name to send in EHLO
+  --timeout=SECONDS  Network timeout (default 15)
+  --transcript       Show the SMTP conversation (credentials are masked)
+  --json             Output JSON
+  --help             Show this help
+
+Exit code: 0 if no problems were found, 1 otherwise.
+TXT;
+
+$opts = getopt('', [
+    'host:', 'port:', 'secure:', 'no-autotls', 'user:', 'auth:', 'from:', 'to:', 'send',
+    'helo:', 'timeout:', 'transcript', 'json', 'help',
+]);
+if (false === $opts || isset($opts['help']) || !isset($opts['host'])) {
+    echo $usage, "\n";
+    exit(isset($opts['help']) ? 0 : 2);
+}
+
+$settings = new Settings();
+$settings->host = (string) $opts['host'];
+$secure = strtolower((string) ($opts['secure'] ?? 'tls'));
+$settings->secure = ['tls' => Settings::SECURE_STARTTLS, 'starttls' => Settings::SECURE_STARTTLS,
+    'ssl' => Settings::SECURE_SMTPS, 'smtps' => Settings::SECURE_SMTPS, 'none' => Settings::SECURE_NONE, '' => Settings::SECURE_NONE][$secure] ?? $secure;
+$settings->port = isset($opts['port']) ? (int) $opts['port'] : (Settings::SECURE_SMTPS === $settings->secure ? 465 : 587);
+$settings->autoTls = !isset($opts['no-autotls']);
+$settings->username = (string) ($opts['user'] ?? '');
+$settings->authType = strtoupper((string) ($opts['auth'] ?? ''));
+$settings->from = (string) ($opts['from'] ?? '');
+$settings->to = (string) ($opts['to'] ?? '');
+$settings->helo = (string) ($opts['helo'] ?? '');
+$settings->timeout = max(1, (int) ($opts['timeout'] ?? 15));
+
+if ('' !== $settings->username) {
+    $password = getenv('SMTP_PASSWORD');
+    if (false === $password) {
+        $password = '';
+        if (function_exists('posix_isatty') && posix_isatty(STDIN)) {
+            fwrite(STDERR, "Password for {$settings->username}: ");
+            shell_exec('stty -echo');
+            $password = rtrim((string) fgets(STDIN), "\r\n");
+            shell_exec('stty echo');
+            fwrite(STDERR, "\n");
+        }
+    }
+    $settings->password = (string) $password;
+}
+
+$report = (new Diagnoser($settings))->withTestMessage(isset($opts['send']))->run();
+
+if (isset($opts['json'])) {
+    echo json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), "\n";
+} else {
+    $color = function_exists('posix_isatty') && posix_isatty(STDOUT) && false === getenv('NO_COLOR');
+    echo $report->toText($color, isset($opts['transcript']));
+}
+exit($report->hasFailures() ? 1 : 0);

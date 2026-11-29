@@ -1,0 +1,107 @@
+# phpmailer-diagnose
+
+Step-by-step SMTP diagnostics for [PHPMailer](https://github.com/PHPMailer/PHPMailer).
+
+"SMTP connect() failed" is the most common PHPMailer support question, and the
+answer is almost never in PHPMailer itself: a blocked port, the wrong encryption
+mode, an outdated CA bundle, a certificate for a different host name, an app
+password that Gmail wants, SMTP AUTH switched off in Microsoft 365…
+
+This tool walks through the connection the way PHPMailer makes it, stops at the
+first step that fails, and tells you in plain language what is wrong and what to
+change.
+
+```
+$ phpmailer-diagnose --host=mail.example.com --user=me@example.com --from=me@example.com
+ℹ Environment    PHP 8.3.6, PHPMailer 7.2.0, OpenSSL 3.0.13 30 Jan 2024
+ℹ Configuration  mail.example.com:587, STARTTLS, login as me@example.com
+✔ DNS            mail.example.com → 203.0.113.25
+✔ Connection     Connected to port 587 in 14 ms.
+✔ Greeting       220 mail.example.com ESMTP
+✔ EHLO           Extensions: PIPELINING, SIZE, STARTTLS, ENHANCEDSTATUSCODES, 8BITMIME
+✘ TLS            The TLS handshake failed: Peer certificate subjectAltName did not match expected name `mail.example.com'
+                 → The certificate is for server42.hosting.net, not for mail.example.com.
+                 → Use one of the names in the certificate as Host. On shared hosting this is often the
+                   server name (e.g. server123.hosting.com) instead of mail.yourdomain.com.
+
+First problem: TLS. Fix that first; later steps depend on it.
+```
+
+## What it checks
+
+| Step | What can go wrong |
+|---|---|
+| Environment | Missing OpenSSL, unreadable CA bundle, `stream_socket_client` disabled |
+| Configuration | Port 465 with STARTTLS, port 587 with SMTPS, port 25, verification switched off in `SMTPOptions` |
+| DNS | Typos, a URL instead of a host name |
+| Connection | Refused vs. timed out (blocked by the host), with the real PHP error |
+| Greeting | No greeting (SMTPS port used without `ssl`), client IP blocked |
+| EHLO / STARTTLS | STARTTLS required but not offered, or offered but not used |
+| Certificate | Expired, not yet valid, wrong host name, self-signed, unknown CA, old TLS versions, expiry soon |
+| Login | Wrong password, app password or OAuth needed, SMTP AUTH disabled, unsupported `AuthType` |
+| Sender / recipient | `MAIL FROM` and `RCPT TO` refused (unverified sender, no relay), then `RSET`, so nothing is sent |
+| Test message | Optional, with `--send` |
+
+It knows the usual pitfalls of Gmail, Microsoft 365, Amazon SES, SendGrid,
+Mailgun and SMTP2GO.
+
+Passwords never appear in the output: the SMTP transcript masks them.
+
+## Install
+
+```
+composer require --dev markhutsefluts/phpmailer-diagnose
+```
+
+Requires PHP 7.4 or newer with OpenSSL, and PHPMailer 6.9 or 7.
+
+## Command line
+
+```
+vendor/bin/phpmailer-diagnose --host=smtp.example.com [options]
+
+  --port=PORT        Port (default 587, or 465 with --secure=ssl)
+  --secure=MODE      tls (STARTTLS, default), ssl (SMTPS) or none
+  --no-autotls       With --secure=none, do not use STARTTLS when offered
+  --user=USERNAME    Log in; the password comes from SMTP_PASSWORD, or is asked for
+  --auth=TYPE        LOGIN, PLAIN, CRAM-MD5 or XOAUTH2 (default: automatic)
+  --from=ADDRESS     Test this sender with MAIL FROM
+  --to=ADDRESS       Test this recipient with RCPT TO
+  --send             Also send a short test message
+  --helo=NAME        Name to send in EHLO
+  --timeout=SECONDS  Network timeout (default 15)
+  --transcript       Show the SMTP conversation
+  --json             Output JSON
+```
+
+The exit code is 0 when no problems were found and 1 otherwise, so it also works
+as a health check in a deployment script or cron job.
+
+Run it on the server that sends the mail: a port that is open on your laptop may
+be blocked on your hosting.
+
+## From PHP
+
+Pass the PHPMailer instance you already configured:
+
+```php
+use PHPMailerDiagnose\Diagnoser;
+
+$mail = new PHPMailer\PHPMailer\PHPMailer(true);
+$mail->isSMTP();
+$mail->Host = 'smtp.example.com';
+// ... your usual settings
+
+$report = Diagnoser::forMailer($mail)->run();
+
+if ($report->hasFailures()) {
+    error_log($report->toText());
+}
+```
+
+`$report->checks()` returns the individual results, and the report can be
+`json_encode()`d.
+
+## Licence
+
+MIT
