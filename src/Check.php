@@ -24,12 +24,16 @@ final class Check implements \JsonSerializable
     /** @var string[] */
     public $hints;
 
+    /** @var string The name in the current language */
+    public $label;
+
     /**
      * @param string[] $hints
      */
     public function __construct(string $name, string $status, string $message, array $hints = [])
     {
         $this->name = $name;
+        $this->label = Translator::t($name);
         $this->status = $status;
         $this->message = $message;
         $this->hints = array_values(array_unique(array_filter($hints)));
@@ -70,6 +74,7 @@ final class Check implements \JsonSerializable
     {
         return [
             'name' => $this->name,
+            'label' => $this->label,
             'status' => $this->status,
             'message' => $this->message,
             'hints' => $this->hints,

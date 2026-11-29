@@ -79,7 +79,7 @@ final class Report implements \JsonSerializable
         ];
         $width = 0;
         foreach ($this->checks as $check) {
-            $width = max($width, mb_strlen($check->name));
+            $width = max($width, mb_strlen($check->label));
         }
         $out = '';
         foreach ($this->checks as $check) {
@@ -87,7 +87,7 @@ final class Report implements \JsonSerializable
             if ($color) {
                 $symbol = "\033[{$code}m{$symbol}\033[0m";
             }
-            $name = $check->name . str_repeat(' ', $width - mb_strlen($check->name));
+            $name = $check->label . str_repeat(' ', $width - mb_strlen($check->label));
             $out .= "{$symbol} {$name}  {$check->message}\n";
             foreach ($check->hints as $hint) {
                 $out .= str_repeat(' ', $width + 4) . '→ ' . $hint . "\n";
@@ -96,12 +96,12 @@ final class Report implements \JsonSerializable
         $failure = $this->firstFailure();
         $out .= "\n";
         if (null === $failure) {
-            $out .= "No problems found.\n";
+            $out .= Translator::t('No problems found.') . "\n";
         } else {
-            $out .= "First problem: {$failure->name}. Fix that first; later steps depend on it.\n";
+            $out .= Translator::t('First problem: {step}. Fix that first; later steps depend on it.', ['step' => $failure->label]) . "\n";
         }
         if ($withTranscript && $this->transcript) {
-            $out .= "\nSMTP transcript (credentials masked):\n";
+            $out .= "\n" . Translator::t('SMTP transcript (credentials masked):') . "\n";
             foreach ($this->transcript as $line) {
                 $out .= '  ' . $line . "\n";
             }
@@ -115,6 +115,7 @@ final class Report implements \JsonSerializable
     {
         return [
             'ok' => !$this->hasFailures(),
+            'language' => Translator::language(),
             'checks' => $this->checks,
             'transcript' => $this->transcript,
         ];

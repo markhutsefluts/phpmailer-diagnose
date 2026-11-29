@@ -56,7 +56,7 @@ final class CertificateInfo
     public static function issuerName(array $cert): string
     {
         $issuer = (array) ($cert['issuer'] ?? []);
-        $name = $issuer['O'] ?? $issuer['CN'] ?? 'unknown issuer';
+        $name = $issuer['O'] ?? $issuer['CN'] ?? Translator::t('unknown issuer');
 
         return is_array($name) ? (string) reset($name) : (string) $name;
     }
@@ -80,31 +80,31 @@ final class CertificateInfo
         $to = (int) ($cert['validTo_time_t'] ?? 0);
         if ($to && $to < $now) {
             return [
-                'The server\'s certificate expired on ' . gmdate('Y-m-d', $to) . '.',
-                'Only the mail provider can fix this by renewing it. Until then, use another host name or port they offer.',
+                Translator::t('The server\'s certificate expired on {date}.', ['date' => gmdate('Y-m-d', $to)]),
+                Translator::t('Only the mail provider can fix this by renewing it. Until then, use another host name or port they offer.'),
             ];
         }
         if ($from && $from > $now) {
             return [
-                'The certificate is not valid until ' . gmdate('Y-m-d', $from) . '. Check that this server\'s clock is correct.',
+                Translator::t('The certificate is not valid until {date}. Check that this server\'s clock is correct.', ['date' => gmdate('Y-m-d', $from)]),
             ];
         }
         if (!self::matchesHost($cert, $host)) {
             return [
-                "The certificate is for {$shown}, not for {$host}.",
-                'Use one of the names in the certificate as Host. On shared hosting this is often the server name (e.g. server123.hosting.com) instead of mail.yourdomain.com.',
+                Translator::t('The certificate is for {names}, not for {host}.', ['names' => $shown, 'host' => $host]),
+                Translator::t('Use one of the names in the certificate as Host. On shared hosting this is often the server name (e.g. server123.hosting.com) instead of mail.yourdomain.com.'),
             ];
         }
         if (self::isSelfSigned($cert)) {
             return [
-                'The certificate is self-signed, so it cannot be verified.',
-                'Ask the provider for a properly signed certificate. For a server you control, add its certificate to SMTPOptions[\'ssl\'][\'cafile\'] instead of turning verification off.',
+                Translator::t('The certificate is self-signed, so it cannot be verified.'),
+                Translator::t('Ask the provider for a properly signed certificate. For a server you control, add its certificate to SMTPOptions[\'ssl\'][\'cafile\'] instead of turning verification off.'),
             ];
         }
 
         return [
-            'The certificate (issued by ' . self::issuerName($cert) . ') could not be verified against the CA certificates on this machine.',
-            'The CA bundle is probably outdated or missing the intermediate certificate. Update the ca-certificates package, or set openssl.cafile in php.ini to a current cacert.pem (https://curl.se/docs/caextract.html).',
+            Translator::t('The certificate (issued by {issuer}) could not be verified against the CA certificates on this machine.', ['issuer' => self::issuerName($cert)]),
+            Translator::t('The CA bundle is probably outdated or missing the intermediate certificate. Update the ca-certificates package, or set openssl.cafile in php.ini to a current cacert.pem (https://curl.se/docs/caextract.html).'),
         ];
     }
 }

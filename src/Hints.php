@@ -80,7 +80,7 @@ final class Hints
     {
         $provider = self::provider($host);
 
-        return $provider[$topic] ?? [];
+        return array_map([Translator::class, 't'], $provider[$topic] ?? []);
     }
 
     /**
@@ -93,22 +93,22 @@ final class Hints
         if (465 === $port && Settings::SECURE_SMTPS !== $secure) {
             return Check::warn(
                 'Port and encryption',
-                'Port 465 normally expects TLS from the first byte (SMTPS), but SMTPSecure is "' . $secure . '".',
-                ['Use SMTPSecure = PHPMailer::ENCRYPTION_SMTPS ("ssl") with port 465, or port 587 with ENCRYPTION_STARTTLS ("tls").']
+                Translator::t('Port 465 normally expects TLS from the first byte (SMTPS), but SMTPSecure is "{secure}".', ['secure' => $secure]),
+                [Translator::t('Use SMTPSecure = PHPMailer::ENCRYPTION_SMTPS ("ssl") with port 465, or port 587 with ENCRYPTION_STARTTLS ("tls").')]
             );
         }
         if (Settings::SECURE_SMTPS === $secure && in_array($port, [25, 587, 2525], true)) {
             return Check::warn(
                 'Port and encryption',
-                "SMTPSecure is \"ssl\" (SMTPS), but port {$port} normally uses STARTTLS.",
-                ['Use SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS ("tls") with port ' . $port . ', or port 465 with "ssl".']
+                Translator::t('SMTPSecure is "ssl" (SMTPS), but port {port} normally uses STARTTLS.', ['port' => $port]),
+                [Translator::t('Use SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS ("tls") with port {port}, or port 465 with "ssl".', ['port' => $port])]
             );
         }
         if (25 === $port) {
             return Check::info(
                 'Port and encryption',
-                'Port 25 is meant for server-to-server delivery and is blocked by many hosting and cloud providers.',
-                ['To send through a mail provider, use the submission port 587 (or 465).']
+                Translator::t('Port 25 is meant for server-to-server delivery and is blocked by many hosting and cloud providers.'),
+                [Translator::t('To send through a mail provider, use the submission port 587 (or 465).')]
             );
         }
 
@@ -125,25 +125,25 @@ final class Hints
         $text = strtolower($errorText);
         if (111 === $errno || 61 === $errno || 10061 === $errno || false !== strpos($text, 'refused')) {
             return [
-                "The server actively refused port {$port}: nothing listens there, or a firewall rejects it.",
-                'Check the port number, and whether the provider supports this port.',
+                Translator::t('The server actively refused port {port}: nothing listens there, or a firewall rejects it.', ['port' => $port]),
+                Translator::t('Check the port number, and whether the provider supports this port.'),
             ];
         }
         if (110 === $errno || 60 === $errno || 10060 === $errno || false !== strpos($text, 'timed out')) {
             return [
-                "No answer on port {$port}. Outgoing SMTP ports are often blocked by hosting providers and cloud platforms.",
-                "Test from the same server with: nc -vz <host> {$port}. If that also hangs, ask your host to open the port, or use another port the provider offers (587, 465, 2525).",
+                Translator::t('No answer on port {port}. Outgoing SMTP ports are often blocked by hosting providers and cloud platforms.', ['port' => $port]),
+                Translator::t('Test from the same server with: nc -vz <host> {port}. If that also hangs, ask your host to open the port, or use another port the provider offers (587, 465, 2525).', ['port' => $port]),
             ];
         }
         if (false !== strpos($text, 'getaddrinfo') || false !== strpos($text, 'name or service not known')
             || false !== strpos($text, 'no such host')) {
-            return ['The host name could not be resolved. Check for typos in Host.'];
+            return [Translator::t('The host name could not be resolved. Check for typos in Host.')];
         }
         if (false !== strpos($text, 'unreachable')) {
-            return ['The network route to the server is missing. The server may have no working IPv6 or outbound network access.'];
+            return [Translator::t('The network route to the server is missing. The server may have no working IPv6 or outbound network access.')];
         }
 
-        return ['Check Host and Port, and whether outgoing connections are allowed from this server.'];
+        return [Translator::t('Check Host and Port, and whether outgoing connections are allowed from this server.')];
     }
 
     /**
@@ -158,16 +158,16 @@ final class Hints
         $text = strtolower(implode(' ', $lines));
         $hints = [];
         if (530 === $code && false !== strpos($text, 'starttls')) {
-            $hints[] = 'The server wants encryption before login. Set SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS.';
+            $hints[] = Translator::t('The server wants encryption before login. Set SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS.');
         } elseif (534 === $code || false !== strpos($text, 'application-specific password')
             || false !== strpos($text, 'app password')) {
-            $hints[] = 'The server wants an app-specific password or OAuth instead of the account password.';
+            $hints[] = Translator::t('The server wants an app-specific password or OAuth instead of the account password.');
         } elseif (false !== strpos($text, 'smtpclientauthentication') || false !== strpos($text, '5.7.139')) {
-            $hints[] = 'SMTP AUTH is disabled for this Microsoft 365 mailbox or tenant.';
+            $hints[] = Translator::t('SMTP AUTH is disabled for this Microsoft 365 mailbox or tenant.');
         } elseif (504 === $code) {
-            $hints[] = 'The server does not support the chosen AuthType. Leave AuthType empty to let PHPMailer pick one.';
+            $hints[] = Translator::t('The server does not support the chosen AuthType. Leave AuthType empty to let PHPMailer pick one.');
         } elseif (535 === $code || 454 === $code) {
-            $hints[] = 'Username or password rejected. Check for spaces or typos, and whether the account is allowed to use SMTP.';
+            $hints[] = Translator::t('Username or password rejected. Check for spaces or typos, and whether the account is allowed to use SMTP.');
         }
 
         return array_merge($hints, self::forProvider($host, 'auth'));
@@ -185,11 +185,11 @@ final class Hints
         $text = strtolower(implode(' ', $lines));
         $hints = [];
         if (530 === $code || false !== strpos($text, 'authentication required')) {
-            $hints[] = 'The server only accepts mail after login. Set SMTPAuth = true with a username and password.';
+            $hints[] = Translator::t('The server only accepts mail after login. Set SMTPAuth = true with a username and password.');
         } elseif (false !== strpos($text, 'relay')) {
-            $hints[] = 'The server will not relay for this sender or recipient: log in, or use an address on a domain the server handles.';
+            $hints[] = Translator::t('The server will not relay for this sender or recipient: log in, or use an address on a domain the server handles.');
         } else {
-            $hints[] = 'The server does not accept this address. Use an address on a domain your account is allowed to send for.';
+            $hints[] = Translator::t('The server does not accept this address. Use an address on a domain your account is allowed to send for.');
         }
 
         return array_merge($hints, self::forProvider($host, 'sender'));

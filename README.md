@@ -47,6 +47,10 @@ Mailgun and SMTP2GO.
 
 Passwords never appear in the output: the SMTP transcript masks them.
 
+The report is available in English, Dutch, German, French and Spanish
+(`--lang=nl`, or `->inLanguage('nl')` from PHP). Without `--lang`, the command
+line follows your `LANG` setting.
+
 ## Install
 
 ```
@@ -72,6 +76,7 @@ vendor/bin/phpmailer-diagnose --host=smtp.example.com [options]
   --timeout=SECONDS  Network timeout (default 15)
   --transcript       Show the SMTP conversation
   --json             Output JSON
+  --lang=CODE        en, nl, de, fr or es (default: from LANG, else en)
 ```
 
 The exit code is 0 when no problems were found and 1 otherwise, so it also works
@@ -101,6 +106,28 @@ if ($report->hasFailures()) {
 
 `$report->checks()` returns the individual results, and the report can be
 `json_encode()`d.
+
+## Troubleshooting
+
+**"The certificate could not be fetched for a closer look."** When the TLS
+handshake fails, the tool connects a second time, without verification, only to
+read the certificate and tell you *why* it was rejected (expired, wrong host
+name, self-signed, unknown CA). If that second connection also fails, for
+example because of a network hiccup, you get a general explanation instead. Run
+the check again, or look at the certificate yourself:
+
+```
+openssl s_client -connect smtp.example.com:465 -servername smtp.example.com
+openssl s_client -connect smtp.example.com:587 -servername smtp.example.com -starttls smtp
+```
+
+**Results differ between your laptop and your server.** Always run the tool on
+the server that sends the mail. Hosting providers often block outgoing SMTP
+ports, and the server may have an older CA bundle or OpenSSL version than your
+laptop.
+
+**"No SMTP greeting received" on port 465.** Port 465 expects TLS from the first
+byte. Use `--secure=ssl` (or `SMTPSecure = PHPMailer::ENCRYPTION_SMTPS`).
 
 ## Licence
 
