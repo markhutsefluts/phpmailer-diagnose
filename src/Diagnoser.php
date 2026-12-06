@@ -14,6 +14,9 @@ use PHPMailer\PHPMailer\SMTP;
  */
 final class Diagnoser
 {
+    /** The first PHPMailer version without a known security problem */
+    public const SECURE_PHPMAILER = '7.4.0';
+
     /** @var Settings */
     private $settings;
 
@@ -83,10 +86,25 @@ final class Diagnoser
         return $this->report;
     }
 
+    /**
+     * Whether this PHPMailer version has security problems that a newer version fixes.
+     */
+    public static function needsUpdate(string $version): bool
+    {
+        return (bool) preg_match('/^\d+\.\d+/', $version) && version_compare($version, self::SECURE_PHPMAILER, '<');
+    }
+
     private function environment(): void
     {
         $version = defined(PHPMailer::class . '::VERSION') ? PHPMailer::VERSION : 'unknown';
         $this->report->add(Check::info('Environment', 'PHP ' . PHP_VERSION . ', PHPMailer ' . $version . ', ' . OPENSSL_VERSION_TEXT));
+        if (self::needsUpdate($version)) {
+            $this->report->add(Check::warn(
+                'PHPMailer',
+                self::t('PHPMailer {version} has known security problems that were fixed in {fixed}.', ['version' => $version, 'fixed' => self::SECURE_PHPMAILER]),
+                [self::t('Update PHPMailer, for example with: composer update phpmailer/phpmailer')]
+            ));
+        }
         if (!function_exists('stream_socket_client')) {
             $this->report->add(Check::warn(
                 'Environment',
