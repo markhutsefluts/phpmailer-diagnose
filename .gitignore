@@ -3,3 +3,4 @@
 /.phpunit.cache/
 /.phpunit.result.cache
 /phpmailer-diagnose.phar
+/phpmailer-diagnose.php

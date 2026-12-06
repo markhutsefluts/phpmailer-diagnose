@@ -64,6 +64,17 @@ php phpmailer-diagnose.phar --host=mail.example.com --user=me@example.com --from
 
 Requires PHP 7.4 or newer with OpenSSL. The release also has a `.sha256` file to check the download against. The file tests with its own copy of PHPMailer; to test with the version your project uses, install with Composer instead.
 
+### As a web page, for hosting without a command line
+
+Download `phpmailer-diagnose.php` from the [latest release](https://github.com/markhutsefluts/phpmailer-diagnose/releases/latest), upload it to your site and open it in your browser, e.g. `https://example.com/phpmailer-diagnose.php`. It runs the same checks from your web server, which is where your mail is sent from.
+
+The page is on the public internet for as long as the file is on your server, so:
+
+- It asks for an access code. On the first visit it writes the code to `phpmailer-diagnose-key.php` next to itself; read that file with FTP or your host's file manager. Asking the web server for that file shows nothing.
+- It switches itself off 24 hours after the first visit.
+- It has a button to delete itself and the code. **Use it when you are done.**
+- The SMTP password you enter is used for that one test and is not stored. Use the page over HTTPS.
+
 ### With Composer
 
 ```

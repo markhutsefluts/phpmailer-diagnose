@@ -1,16 +1,21 @@
 <?php
 
 /**
- * Builds phpmailer-diagnose.phar: the tool and PHPMailer in one file that runs with just PHP.
+ * Builds the tool and PHPMailer into one file that runs with just PHP, in two forms:
  *
- * Usage: php -d phar.readonly=0 build/phar.php [version] [output file]
+ * - phpmailer-diagnose.phar, for the command line;
+ * - phpmailer-diagnose.php, the same archive under a name a web server runs, which shows a web page.
+ *
+ * Usage: php -d phar.readonly=0 build/phar.php [version] [output directory]
  */
 
 declare(strict_types=1);
 
 $root = dirname(__DIR__);
 $version = $argv[1] ?? 'dev';
-$output = $argv[2] ?? $root . '/phpmailer-diagnose.phar';
+$directory = rtrim($argv[2] ?? $root, '/');
+$output = $directory . '/phpmailer-diagnose.phar';
+$webOutput = $directory . '/phpmailer-diagnose.php';
 
 if (ini_get('phar.readonly')) {
     fwrite(STDERR, "Run this with: php -d phar.readonly=0 build/phar.php\n");
@@ -53,6 +58,7 @@ $add = static function (string $dir, string $prefix, string $pattern) use ($phar
 };
 $add($root . '/src', 'src', '/\.php$/');
 $add($root . '/lang', 'lang', '/\.php$/');
+$add($root . '/web', 'web', '/\.php$/');
 //Of PHPMailer only the classes and its licence are needed
 $add($work . '/vendor', 'vendor', '#^vendor/(autoload\.php|composer/.+\.php|phpmailer/phpmailer/(src/.+\.php|LICENSE))$#');
 $phar->addFile($root . '/LICENSE', 'LICENSE');
@@ -60,24 +66,41 @@ $phar->addFromString('VERSION', $version . "\n");
 //A "#!" line only belongs at the top of the file that PHP starts with
 $phar->addFromString('bin/phpmailer-diagnose', preg_replace('/^#!.*\n/', '', file_get_contents($root . '/bin/phpmailer-diagnose')));
 
-$phar->setStub(<<<'STUB'
-#!/usr/bin/env php
+//Started from a web server the same archive shows the web page; no "#!" line there, it would be sent as output
+$stub = <<<'STUB'
 <?php
-if (PHP_VERSION_ID < 70400) {
-    fwrite(STDERR, 'phpmailer-diagnose needs PHP 7.4 or newer; this is PHP ' . PHP_VERSION . ".\n");
+$fail = static function ($message) {
+    if ('cli' === PHP_SAPI) {
+        fwrite(STDERR, $message . "\n");
+    } else {
+        header('Content-Type: text/plain; charset=utf-8');
+        echo $message, "\n";
+    }
     exit(2);
+};
+if (PHP_VERSION_ID < 70400) {
+    $fail('phpmailer-diagnose needs PHP 7.4 or newer; this is PHP ' . PHP_VERSION . '.');
 }
 if (!extension_loaded('openssl')) {
-    fwrite(STDERR, "phpmailer-diagnose needs the OpenSSL extension of PHP, which is not loaded.\n");
-    exit(2);
+    $fail('phpmailer-diagnose needs the OpenSSL extension of PHP, which is not loaded.');
 }
 Phar::mapPhar('phpmailer-diagnose.phar');
-require 'phar://phpmailer-diagnose.phar/bin/phpmailer-diagnose';
+require 'phar://phpmailer-diagnose.phar/' . ('cli' === PHP_SAPI ? 'bin/phpmailer-diagnose' : 'web/index.php');
 __HALT_COMPILER();
-STUB
-);
+STUB;
+$phar->setStub($stub);
 $phar->setSignatureAlgorithm(Phar::SHA256);
 $phar->stopBuffering();
+
+//The web form is this same archive under a name a web server runs
+if (is_file($webOutput)) {
+    unlink($webOutput);
+}
+copy($output, $webOutput);
+chmod($webOutput, 0644);
+
+//The command-line form also gets a "#!" line, so it can be started by its name
+$phar->setStub("#!/usr/bin/env php\n" . $stub);
 unset($phar);
 chmod($output, 0755);
 
@@ -91,4 +114,6 @@ foreach ($files as $file) {
 }
 rmdir($work);
 
-printf("%s (%s, %d kB)\n", $output, $version, (int) ceil(filesize($output) / 1024));
+foreach ([$output, $webOutput] as $file) {
+    printf("%s (%s, %d kB)\n", $file, $version, (int) ceil(filesize($file) / 1024));
+}

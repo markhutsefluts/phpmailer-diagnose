@@ -24,4 +24,23 @@ cat report.txt
 [ "$status" -eq 1 ]
 grep -q 'Verbonden met poort' report.txt
 grep -q 'PHPMailer [0-9]' report.txt
-echo "PHAR smoke test passed"
+
+# The web form: the same archive as a .php file behind PHP's own web server
+cp "$(dirname "$phar")/phpmailer-diagnose.php" "$dir/phpmailer-diagnose.php"
+php -S 127.0.0.1:28431 -t "$dir" > web.log 2>&1 &
+web=$!
+trap 'kill "$server" "$web" 2>/dev/null || true; rm -rf "$dir"' EXIT
+url=http://127.0.0.1:28431/phpmailer-diagnose.php
+for _ in 1 2 3 4 5 6 7 8 9 10; do curl -s -o first.html "$url" && break; sleep 0.5; done
+grep -q '<!doctype html>' first.html
+# The access code is written next to the page and is not readable through the web server
+[ -f phpmailer-diagnose-key.php ]
+[ -z "$(curl -s http://127.0.0.1:28431/phpmailer-diagnose-key.php)" ]
+code=$(php -r 'echo require "phpmailer-diagnose-key.php";')
+[ "$(curl -s -o /dev/null -w '%{http_code}' -d code=wrong-code-wrong-code -d host=127.0.0.1 "$url")" = 403 ]
+curl -s -o report.html -d "code=$code" -d host=127.0.0.1 -d "port=$port" -d secure= -d lang=nl -d from=a@example.com "$url"
+grep -q 'Verbonden met poort' report.html
+# Deleting removes the page and the code
+curl -s -o /dev/null -d "code=$code" -d action=delete "$url"
+[ ! -e phpmailer-diagnose.php ] && [ ! -e phpmailer-diagnose-key.php ]
+echo "PHAR smoke test passed (command line and web page)"

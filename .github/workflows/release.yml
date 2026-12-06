@@ -1,6 +1,6 @@
 name: Release
 
-# Pushing a version tag builds phpmailer-diagnose.phar and publishes it as a GitHub release.
+# Pushing a version tag builds phpmailer-diagnose.phar and phpmailer-diagnose.php and publishes them as a GitHub release.
 on:
   push:
     tags: ['v*']
@@ -12,7 +12,7 @@ jobs:
   phar:
     runs-on: ubuntu-latest
     permissions:
-      contents: write # to create the release and attach the PHAR
+      contents: write # to create the release and attach the files
     steps:
       - uses: actions/checkout@v5
       - uses: shivammathur/setup-php@v2
@@ -30,8 +30,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum phpmailer-diagnose.phar > phpmailer-diagnose.phar.sha256
+          sha256sum phpmailer-diagnose.php > phpmailer-diagnose.php.sha256
+          files="phpmailer-diagnose.phar phpmailer-diagnose.phar.sha256 phpmailer-diagnose.php phpmailer-diagnose.php.sha256"
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" phpmailer-diagnose.phar phpmailer-diagnose.phar.sha256 --clobber
+            gh release upload "$GITHUB_REF_NAME" $files --clobber
           else
-            gh release create "$GITHUB_REF_NAME" phpmailer-diagnose.phar phpmailer-diagnose.phar.sha256 --verify-tag --generate-notes
+            gh release create "$GITHUB_REF_NAME" $files --verify-tag --generate-notes
           fi
