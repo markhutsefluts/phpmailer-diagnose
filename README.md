@@ -53,11 +53,31 @@ line follows your `LANG` setting.
 
 ## Install
 
+### As one file
+
+Download `phpmailer-diagnose.phar` from the [latest release](https://github.com/markhutsefluts/phpmailer-diagnose/releases/latest) and run it with PHP. It contains the tool and PHPMailer, so you need neither Composer nor a project. That makes it the easiest choice on shared hosting.
+
+```
+curl -LO https://github.com/markhutsefluts/phpmailer-diagnose/releases/latest/download/phpmailer-diagnose.phar
+php phpmailer-diagnose.phar --host=mail.example.com --user=me@example.com --from=me@example.com
+```
+
+Requires PHP 7.4 or newer with OpenSSL. The release also has a `.sha256` file to check the download against. The file tests with its own copy of PHPMailer; to test with the version your project uses, install with Composer instead.
+
+### With Composer
+
 ```
 composer require --dev markhutsefluts/phpmailer-diagnose
+vendor/bin/phpmailer-diagnose --host=mail.example.com --user=me@example.com --from=me@example.com
 ```
 
 Requires PHP 7.4 or newer with OpenSSL, and PHPMailer 6.9 or 7.
+
+### Building the file yourself
+
+```
+php -d phar.readonly=0 build/phar.php
+```
 
 ## Command line
 

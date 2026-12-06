@@ -25,5 +25,27 @@ jobs:
           extensions: openssl
           coverage: none
       - run: composer require --no-update "phpmailer/phpmailer:${{ matrix.phpmailer }}"
+      # Composer refuses versions with a security advisory, which since PHPMailer 7.4.0 is all of 6.x.
+      # People who still run 6.x need this tool too, so it stays tested.
       - run: composer update --no-interaction --no-progress
+        env:
+          COMPOSER_NO_SECURITY_BLOCKING: ${{ matrix.phpmailer == '^6.9' && '1' || '' }}
       - run: vendor/bin/phpunit
+
+  phar:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['7.4', '8.4']
+    name: PHAR on PHP ${{ matrix.php }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: openssl
+          ini-values: phar.readonly=0
+          coverage: none
+      - run: php build/phar.php dev
+      - run: sh build/smoke-test.sh

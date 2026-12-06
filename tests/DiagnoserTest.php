@@ -72,6 +72,23 @@ final class DiagnoserTest extends TestCase
         return $found;
     }
 
+    public function testOutdatedPHPMailerIsFlagged(): void
+    {
+        self::assertTrue(Diagnoser::needsUpdate('6.12.0'));
+        self::assertTrue(Diagnoser::needsUpdate('7.3.0'));
+        self::assertFalse(Diagnoser::needsUpdate('7.4.0'));
+        self::assertFalse(Diagnoser::needsUpdate('7.4.1'));
+        self::assertFalse(Diagnoser::needsUpdate('8.0.0'));
+        self::assertFalse(Diagnoser::needsUpdate('unknown'));
+
+        $report = (new Diagnoser($this->settings($this->startServer('plain'))))->run();
+        $flagged = false;
+        foreach ($report->checks() as $check) {
+            $flagged = $flagged || ('PHPMailer' === $check->name && Check::WARN === $check->status);
+        }
+        self::assertSame(Diagnoser::needsUpdate(\PHPMailer\PHPMailer\PHPMailer::VERSION), $flagged);
+    }
+
     public function testEverythingPasses(): void
     {
         $settings = $this->settings($this->startServer('plain'));

@@ -39,6 +39,7 @@ Options:
   --transcript       Show the SMTP conversation (credentials are masked)
   --json             Output JSON
   --lang=CODE        Language: en, nl, de, fr or es (default: from LANG, else en)
+  --version          Show the version
   --help             Show this help
 
 Exit code: 0 if no problems were found, 1 otherwise.
@@ -46,8 +47,17 @@ TXT;
 
 $opts = getopt('', [
     'host:', 'port:', 'secure:', 'no-autotls', 'user:', 'auth:', 'from:', 'to:', 'send',
-    'helo:', 'timeout:', 'transcript', 'json', 'help', 'lang:',
+    'helo:', 'timeout:', 'transcript', 'json', 'help', 'lang:', 'version',
 ]);
+if (isset($opts['version'])) {
+    //The PHAR carries its version; a Composer install knows it from the package
+    $version = is_file(__DIR__ . '/../VERSION') ? trim((string) file_get_contents(__DIR__ . '/../VERSION')) : null;
+    if (null === $version && class_exists(\Composer\InstalledVersions::class)) {
+        $version = \Composer\InstalledVersions::getPrettyVersion('markhutsefluts/phpmailer-diagnose');
+    }
+    echo 'phpmailer-diagnose ', $version ?? 'dev', "\n";
+    exit(0);
+}
 if (false === $opts || isset($opts['help']) || !isset($opts['host'])) {
     echo $usage, "\n";
     exit(isset($opts['help']) ? 0 : 2);

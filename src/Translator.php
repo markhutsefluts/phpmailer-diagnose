@@ -22,8 +22,11 @@ final class Translator
     public static function languages(): array
     {
         $codes = ['en'];
-        foreach (glob(__DIR__ . '/../lang/*.php') ?: [] as $file) {
-            $codes[] = basename($file, '.php');
+        //Not glob(): it finds nothing inside a PHAR
+        foreach (scandir(__DIR__ . '/../lang') ?: [] as $file) {
+            if ('.php' === substr($file, -4)) {
+                $codes[] = basename($file, '.php');
+            }
         }
 
         return $codes;
